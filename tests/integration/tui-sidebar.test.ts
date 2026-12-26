@@ -14,7 +14,7 @@ describe('TUI sidebar e2e', { skip: !isUnix }, () => {
       cwd: join(__dirname, '..', '..'),
       encoding: 'utf8',
       timeout: 170_000,
-      env: { ...process.env, NODE_NO_WARNINGS: '1' },
+      env: { ...process.env, NODE_NO_WARNINGS: '1', PYTHONUNBUFFERED: '1' },
     });
     assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
     assert.match(r.stdout, /tui sidebar e2e ok/);

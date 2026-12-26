@@ -222,22 +222,44 @@ def attach(screen, fd):
     return screen
 
 
+def drain(fd, seconds):
+    # A quit writes the last frame. If nobody reads the PTY, that write can
+    # fill the buffer and the TUI blocks before it exits. macOS CI hung here
+    # until the spawn timeout while Linux finished.
+    end = time.time() + seconds
+    while time.time() < end:
+        ready, _, _ = select.select([fd], [], [], 0.05)
+        if not ready:
+            continue
+        try:
+            chunk = os.read(fd, 65536)
+        except OSError:
+            return
+        if not chunk:
+            return
+
+
+def wait_exit(pid, fd, seconds):
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        drain(fd, 0.1)
+        if not alive(pid):
+            return True
+    return not alive(pid)
+
+
 def stop(pid, fd):
     try:
         os.write(fd, b"\x03")
     except OSError:
         pass
-    deadline = time.time() + 8
-    while time.time() < deadline:
-        try:
-            wpid, _status = os.waitpid(pid, os.WNOHANG)
-        except ChildProcessError:
-            return
-        if wpid == pid:
-            return
-        time.sleep(0.1)
-    os.kill(pid, signal.SIGTERM)
-    time.sleep(0.4)
+    if wait_exit(pid, fd, 8):
+        return
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except OSError:
+        return
+    drain(fd, 0.4)
     try:
         os.kill(pid, signal.SIGKILL)
     except OSError:
@@ -588,10 +610,7 @@ def main():
             return fail("restarting api stopped the web service", screen)
 
         press(fd, screen, b"q", 0.2)
-        deadline = time.time() + 8
-        while time.time() < deadline and alive(pid):
-            time.sleep(0.1)
-        if alive(pid):
+        if not wait_exit(pid, fd, 8):
             return fail("q did not quit the TUI", screen)
         for port in PORTS:
             if not port_free(port):
@@ -620,10 +639,7 @@ def main():
         if not wait_until(fd, screen, lambda t: "Filter by service" in t, 3):
             return fail("f did not open the filter modal at 80 columns", screen)
         os.write(fd, b"\x03")
-        deadline = time.time() + 8
-        while time.time() < deadline and alive(pid):
-            time.sleep(0.1)
-        if alive(pid):
+        if not wait_exit(pid, fd, 8):
             return fail("Ctrl+C did not quit while the filter modal was open", screen)
     finally:
         stop(pid, fd)
