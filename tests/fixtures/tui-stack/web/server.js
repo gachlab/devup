@@ -12,5 +12,12 @@ server.listen(port, () => {
   // Each character is two columns. Clipping by string length leaves the row
   // wider than the logs pane, and the terminal wraps it onto the next line.
   console.log(`web wide ${'界'.repeat(80)}`);
+  setTimeout(() => {
+    let n = 0;
+    setInterval(() => {
+      n += 1;
+      console.log(`web beat ${n}`);
+    }, 400);
+  }, 4000);
 });
 process.on('SIGTERM', () => { server.close(); process.exit(0); });
