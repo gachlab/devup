@@ -7,6 +7,10 @@ const server = net.createServer(socket => {
 });
 server.listen(port, () => {
   console.log(`web ready on ${port}`);
+  for (let i = 1; i <= 20; i++) console.log(`web tick ${i}`);
   console.log(`web payload ${'y'.repeat(160)}`);
+  // Each character is two columns. Clipping by string length leaves the row
+  // wider than the logs pane, and the terminal wraps it onto the next line.
+  console.log(`web wide ${'界'.repeat(80)}`);
 });
 process.on('SIGTERM', () => { server.close(); process.exit(0); });

@@ -4,6 +4,7 @@ import type { ProcessState } from '../process/types.js';
 import type { ServiceStats } from './hooks/useProcessManager.js';
 import { fmtUptime, sortServiceNames, tagColors, redactSecrets, buildProcessArgs, nextRamBannerVisibility } from '../utils.js';
 import { isCrashLooped } from './crash-loop.js';
+import { fitColumns } from './display-width.js';
 import { sidebarShowsMetrics, theme } from './theme.js';
 import os from 'node:os';
 
@@ -64,7 +65,7 @@ function Row({ name, st, stat, ml, verbose, metrics }: {
 
   const main = (
     <Text>
-      {indicator} <Text color={color}>{(name.length > ml ? name.slice(0, ml) : name.padEnd(ml))}</Text> {port} <Text color={sc} bold={looped || (!!remote && !remote.readOnly)}>{statusLabel.padEnd(8)}</Text>
+      {indicator} <Text color={color}>{fitColumns(name, ml)}</Text> {port} <Text color={sc} bold={looped || (!!remote && !remote.readOnly)}>{statusLabel.padEnd(8)}</Text>
       {metrics && !remote && <> {(stat?.cpu ?? '-').padStart(6)} {(stat?.mem ?? '-').padStart(8)} {String(st.errors).padStart(3)} {String(st.restarts).padStart(3)} {up.padStart(6)}</>}
       {metrics && remote && <> {'-'.padStart(6)} {'-'.padStart(8)} {String(st.errors).padStart(3)} {String(st.restarts).padStart(3)} {up.padStart(6)}</>}
     </Text>
@@ -76,7 +77,7 @@ function Row({ name, st, stat, ml, verbose, metrics }: {
     return (
       <Box flexDirection="column">
         {main}
-        <Text color={theme.muted}>   → {remote.target}{remote.readOnly ? ' (read-only)' : ''}</Text>
+        <Text color={theme.muted} wrap="truncate-end">   → {remote.target}{remote.readOnly ? ' (read-only)' : ''}</Text>
       </Box>
     );
   }
@@ -87,8 +88,8 @@ function Row({ name, st, stat, ml, verbose, metrics }: {
   return (
     <Box flexDirection="column">
       {main}
-      <Text color={theme.muted}>   cmd: {st.svc.cmd} {resolvedArgs}</Text>
-      {envStr && <Text color={theme.muted}>   env: {envStr}</Text>}
+      <Text color={theme.muted} wrap="truncate-end">   cmd: {st.svc.cmd} {resolvedArgs}</Text>
+      {envStr && <Text color={theme.muted} wrap="truncate-end">   env: {envStr}</Text>}
     </Box>
   );
 }
@@ -96,6 +97,30 @@ function Row({ name, st, stat, ml, verbose, metrics }: {
 type Line =
   | { kind: 'group'; label: string }
   | { kind: 'svc'; name: string };
+
+/** Rows one sidebar line occupies. Verbose services add the command, and the env when there is one. */
+export function statsLineRows(line: { kind: 'group' | 'svc'; name?: string }, verbose: boolean, states: Map<string, ProcessState>): number {
+  if (line.kind === 'group' || !verbose || !line.name) return 1;
+  const st = states.get(line.name);
+  if (!st) return 1;
+  if (st.remote) return 2;
+  return Object.keys(redactSecrets(st.svc.extraEnv)).length > 0 ? 3 : 2;
+}
+
+function rowsFrom(lines: Line[], start: number, verbose: boolean, states: Map<string, ProcessState>): number {
+  let rows = 0;
+  for (let i = start; i < lines.length; i++) rows += statsLineRows(lines[i]!, verbose, states);
+  return rows;
+}
+
+/** First index of the last page: the earliest start whose tail still fits. */
+export function statsMaxOffset(lines: Line[], contentHeight: number, verbose: boolean, states: Map<string, ProcessState>): number {
+  if (rowsFrom(lines, 0, verbose, states) <= contentHeight) return 0;
+  for (let start = 1; start < lines.length; start++) {
+    if (rowsFrom(lines, start, verbose, states) <= contentHeight) return start;
+  }
+  return Math.max(0, lines.length - 1);
+}
 
 export function StatsPanel({ states, stats, sortMode, maxNameLen, height, width = 36, focused, scrollOffset, resetScroll, onMaxOffset, verbose = false }: Props) {
   const names = [...states.keys()];
@@ -132,25 +157,33 @@ export function StatsPanel({ states, stats, sortMode, maxNameLen, height, width 
 
   const bannerRows = (writableRemotes.length > 0 ? 1 : 0) + (ramBanner ? 1 : 0);
   const contentHeight = Math.max(1, height - 2 - 1 - bannerRows);
-  const maxRows = Math.max(0, lines.length - contentHeight);
+  const maxRows = statsMaxOffset(lines, contentHeight, verbose, states);
   const effectiveOffset = scrollOffset === Number.MAX_SAFE_INTEGER
     ? maxRows
     : Math.min(scrollOffset, maxRows);
   useEffect(() => { onMaxOffset?.(maxRows); }, [maxRows, onMaxOffset]);
 
-  const visible = lines.slice(effectiveOffset, effectiveOffset + contentHeight);
+  const visible: Line[] = [];
+  let usedRows = 0;
+  for (let i = effectiveOffset; i < lines.length; i++) {
+    const cost = statsLineRows(lines[i]!, verbose, states);
+    if (visible.length > 0 && usedRows + cost > contentHeight) break;
+    visible.push(lines[i]!);
+    usedRows += cost;
+    if (usedRows >= contentHeight) break;
+  }
 
   useEffect(() => {
     resetScroll();
   }, [sortMode, resetScroll]);
 
   const positionInfo = focused && lines.length > 0
-    ? `(${effectiveOffset + 1}-${Math.min(effectiveOffset + contentHeight, lines.length)}/${lines.length})`
+    ? `(${effectiveOffset + 1}-${effectiveOffset + visible.length}/${lines.length})`
     : '';
   const scrolled = effectiveOffset > 0;
   const metrics = sidebarShowsMetrics(width);
-  // Inner width minus glyph, port, status, and the metric columns. Names longer
-  // than this are sliced: padEnd alone would leave them wide enough to wrap.
+  // Inner width minus glyph, port, status, and the metric columns. Names wider
+  // than this are sliced: padding by string length leaves a wide name able to wrap.
   const inner = Math.max(1, width - 2);
   const reserved = metrics ? 48 : 17;
   const ml = Math.min(maxNameLen, Math.max(4, inner - reserved));

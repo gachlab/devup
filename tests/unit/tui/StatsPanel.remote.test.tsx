@@ -97,7 +97,11 @@ test('StatsPanel shows the target instead of a command in verbose mode', () => {
   // There is no command to resolve and no extraEnv to redact; where the
   // traffic goes is the only thing verbose can usefully add.
   const frame = panel(new Map([['app-api', remoteState('app-api', 3000, qa)]]), true);
-  assert.match(frame, /https:\/\/app-api\.qa\.norelian\.com/);
+  assert.match(frame, /https:\/\/app-api\.qa\.norelian/);
+  assert.ok(!frame.includes('cmd:'), `remote verbose row showed a command: ${frame}`);
+  const target = frame.split('\n').find(line => line.includes('https://'));
+  assert.ok(target, `target row missing: ${frame}`);
+  assert.equal(target.length, 36, `target wrapped past the sidebar: ${JSON.stringify(target)}`);
 });
 
 test('StatsPanel reports no CPU or memory on the row itself', () => {

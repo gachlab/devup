@@ -4,6 +4,7 @@
 Invoked by tests/integration/tui-sidebar.test.ts. Exits 0 only when every frame
 check passes and both fixture ports are free after quit.
 """
+import codecs
 import fcntl
 import os
 import pty
@@ -131,6 +132,12 @@ def set_winsize(fd, rows, cols):
 
 
 def read_for(fd, screen, seconds):
+    # A read can split a UTF-8 sequence. Decoding each chunk alone turns the
+    # split into U+FFFD and the next chunk into more replacements.
+    decoder = getattr(screen, "_decoder", None)
+    if decoder is None:
+        screen._decoder = codecs.getincrementaldecoder("utf-8")("replace")
+        decoder = screen._decoder
     end = time.time() + seconds
     while time.time() < end:
         ready, _, _ = select.select([fd], [], [], 0.1)
@@ -142,7 +149,7 @@ def read_for(fd, screen, seconds):
             break
         if not chunk:
             break
-        screen.feed(chunk.decode("utf-8", "replace"))
+        screen.feed(decoder.decode(chunk))
 
 
 def wait_until(fd, screen, pred, timeout):
@@ -184,7 +191,7 @@ def spawn(rows, cols, home):
 
 def stop(pid, fd):
     try:
-        os.write(fd, b"q")
+        os.write(fd, b"\x03")
     except OSError:
         pass
     deadline = time.time() + 8
@@ -229,7 +236,7 @@ def boot(rows, cols, home, need_stats):
     screen = Screen(rows, cols)
     ok = wait_until(
         fd, screen,
-        lambda t: "listening" in t and "ready" in t and (not need_stats or "Stats" in t),
+        lambda t: "web payload" in t and "web tick 20" in t and (not need_stats or ("39101" in t and "39102" in t)),
         15,
     )
     read_for(fd, screen, 0.5)
@@ -258,6 +265,29 @@ def main():
             return fail(f"120-col long log was not clipped: {payload!r}", screen)
         if "Tab Switch" not in screen.text():
             return fail("logs footer is missing Tab", screen)
+        ticks = []
+        for line in screen.lines():
+            if "web tick " in line:
+                ticks.append(int(line.split("web tick ", 1)[1].split()[0]))
+        if not ticks or any(n not in ticks for n in range(ticks[0], ticks[-1] + 1)):
+            return fail(f"visible web ticks are not contiguous: {ticks}", screen)
+
+        os.write(fd, b"\x1b[A")
+        read_for(fd, screen, 0.5)
+        if "[SCROLL]" not in screen.text() or "[PAUSED]" not in screen.text():
+            return fail("scrolling the logs did not show SCROLL and PAUSED", screen)
+        os.write(fd, b"\x05")
+        read_for(fd, screen, 0.4)
+
+        os.write(fd, b"f")
+        read_for(fd, screen, 0.5)
+        modal = screen.text()
+        if "Filter by service" not in modal or "api :39101" not in modal or "web :39102" not in modal:
+            return fail("filter modal hid a service", screen)
+        if "System:" not in modal or "└" not in modal:
+            return fail("filter modal covered the panel chrome", screen)
+        os.write(fd, b"\x1b")
+        read_for(fd, screen, 0.5)
 
         os.write(fd, b"b")
         read_for(fd, screen, 0.5)
@@ -289,6 +319,12 @@ def main():
             return fail(f"80-col status left the service row: {row!r}", screen)
         if "x" * 40 in screen.text():
             return fail("80-col long log was not clipped", screen)
+        wide = next((line for line in screen.lines() if "web wide" in line), "")
+        if "…" not in wide or "界" * 20 in screen.text():
+            return fail(f"80-col wide log was not clipped: {wide!r}", screen)
+        row = service_row(screen, 39101)
+        if "running" not in row:
+            return fail(f"wide log wrapped the sidebar row: {row!r}", screen)
     finally:
         stop(pid, fd)
 

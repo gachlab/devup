@@ -20,6 +20,7 @@ import { StatusBar } from './StatusBar.js';
 import { StatusLine } from './StatusLine.js';
 import { ServiceList } from './ServiceList.js';
 import { SearchInput } from './SearchInput.js';
+import { displayWidth } from './display-width.js';
 import { SIDEBAR_METRICS_WIDTH, SIDEBAR_WIDTH, theme } from './theme.js';
 import type { RemoteProxy } from '../remote/proxy.js';
 import { switchService } from '../remote/switch.js';
@@ -64,14 +65,13 @@ interface Props {
 
 export function App({ config, services, cliArgs, platform, env, baseCwd, proxyProvider, proxyOpts, logSink }: Props) {
   const { rows, columns } = useTerminalSize();
-  const maxNameLen = Math.max(...services.map(s => s.name.length), 10);
+  const maxNameLen = Math.max(...services.map(s => displayWidth(s.name)), 10);
 
   // Declared before the manager so it can tear a proxy down as part of removal.
   const lazyProxies = useRef<Map<string, LazyProxy>>(new Map());
   const remoteProxies = useRef<Map<string, RemoteProxy>>(new Map());
   const pm = useProcessManager(platform, baseCwd, env, logSink, lazyProxies, remoteProxies);
   const remoteBanner = [...pm.states.values()].some(s => s.remote && !s.remote.readOnly) ? 1 : 0;
-  const bodyHeight = Math.max(4, rows - 3 - remoteBanner); // header + status + shortcuts
   const externals = useRef<ExternalProc[]>([]);
   const bootAbort = useRef(new AbortController());
 
@@ -222,6 +222,15 @@ export function App({ config, services, cliArgs, platform, env, baseCwd, proxyPr
     ? Math.min(SIDEBAR_METRICS_WIDTH, columns - 40)
     : Math.min(SIDEBAR_WIDTH, Math.max(24, columns - 24));
   const logsWidth = kb.sidebarVisible ? Math.max(20, columns - sidebarWidth) : columns;
+  const webCount = [...pm.states.values()].filter(s => s.svc.type === 'web').length;
+  // Search is a 3-row box. A service picker is border, title, one row per
+  // choice, and the help line. Leaving these out draws the modal on top of
+  // the panels and the terminal drops rows from both.
+  const modalRows = kb.modal === 'none' ? 0
+    : kb.modal === 'search' ? 3
+    : kb.modal === 'open' ? 4 + Math.max(1, webCount)
+    : 4 + Math.max(1, pm.states.size);
+  const bodyHeight = Math.max(4, rows - 3 - remoteBanner - modalRows); // header + status + shortcuts
 
   return (
     <Box flexDirection="column" height={rows} width={columns} backgroundColor={theme.canvas}>
@@ -242,7 +251,7 @@ export function App({ config, services, cliArgs, platform, env, baseCwd, proxyPr
         )}
         <LogsPanel
           logs={pm.logs} filter={kb.logFilter} searchTerm={kb.searchTerm}
-          paused={kb.logsPaused} showTimestamps={kb.showTimestamps}
+          paused={kb.logsPaused || kb.logsScrollOffset > 0} showTimestamps={kb.showTimestamps}
           maxNameLen={maxNameLen} height={bodyHeight} width={logsWidth} focused={kb.panel === 'logs'}
           scrollOffset={kb.logsScrollOffset} resetScroll={kb.resetLogsScroll} onMaxOffset={kb.setLogsMaxOffset}
           levelFilter={kb.levelFilter}

@@ -2,7 +2,10 @@ import React, { useEffect, useMemo } from 'react';
 import { Box, Text } from 'ink';
 import type { LogEntry } from './hooks/useProcessManager.js';
 import { tagColors, compileSearchPattern } from '../utils.js';
+import { clipLine, displayWidth, fitColumns } from './display-width.js';
 import { theme } from './theme.js';
+
+export { clipLine };
 
 /** Border color resolution rules:
  *  - focused wins (accent), so the active-pane affordance is never lost
@@ -37,14 +40,6 @@ interface Props {
   filteredColorIdx?: number | null;
 }
 
-/** Keep a log row on one terminal line. The tail is replaced by an ellipsis. */
-export function clipLine(text: string, budget: number): string {
-  if (budget <= 0) return '';
-  if (text.length <= budget) return text;
-  if (budget === 1) return '…';
-  return text.slice(0, budget - 1) + '…';
-}
-
 export function LogsPanel({ logs, filter, searchTerm, paused, showTimestamps, maxNameLen, height, width, focused, scrollOffset, resetScroll, onMaxOffset, levelFilter = 'all', filteredColorIdx = null }: Props) {
   const byService = filter ? logs.filter(l => l.svcName === filter) : logs;
   const filtered = levelFilter === 'all'
@@ -52,7 +47,9 @@ export function LogsPanel({ logs, filter, searchTerm, paused, showTimestamps, ma
     : levelFilter === 'error'
       ? byService.filter(l => l.level === 'error')
       : byService.filter(l => l.level === 'error' || l.level === 'warn');
-  const contentHeight = Math.max(1, height - 2);
+  // Border takes 2 rows and the title takes 1. height - 2 selects one line
+  // the panel cannot paint, and Ink then drops a line from that window.
+  const contentHeight = Math.max(1, height - 3);
   const totalLines = filtered.length;
 
   // scrollOffset = "líneas por encima del fondo": 0 = follow latest, N = N líneas atrás.
@@ -93,8 +90,8 @@ export function LogsPanel({ logs, filter, searchTerm, paused, showTimestamps, ma
       {visible.map((entry, i) => {
         const color = tagColors[entry.colorIdx % tagColors.length]!;
         const ts = showTimestamps ? new Date(entry.ts).toLocaleTimeString('en-GB') + ' ' : '';
-        const tag = `[${entry.svcName.padEnd(maxNameLen)}]`;
-        const prefixLen = (showTimestamps ? ts.length : 0) + tag.length + 1;
+        const tag = `[${fitColumns(entry.svcName, maxNameLen)}]`;
+        const prefixLen = (showTimestamps ? displayWidth(ts) : 0) + displayWidth(tag) + 1;
         const line = inner === undefined ? entry.text : clipLine(entry.text, inner - prefixLen);
         const isMatch = matcher ? matcher.test(entry.text) : false;
         return (
