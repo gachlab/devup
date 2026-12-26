@@ -60,12 +60,13 @@ export default defineConfig({
 npx devup
 ```
 
-You should see the TUI: a logs panel on top, a stats panel on the bottom, and a status bar with key bindings. The api boots first (phase 0); once it's healthy, the web boots (phase 1).
+You should see the TUI: a Stats sidebar on the left (APIs and Webs), logs on the right, and a shortcuts bar that follows the focused panel. The api boots first (phase 0); once it's healthy, the web boots (phase 1).
 
 ## Quick keys to try
 
 - `↑` / `↓` — scroll the focused panel
 - `Tab` — switch focus between Logs and Stats
+- `b` — hide or show the Stats sidebar
 - `/` — search in logs (`/error/` for regex)
 - `f` — filter logs to a single service
 - `o` — open a web service in the browser

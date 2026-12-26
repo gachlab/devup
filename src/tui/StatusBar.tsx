@@ -1,11 +1,27 @@
 import React from 'react';
 import { Box, Text } from 'ink';
+import type { Modal, Panel } from './hooks/useKeyBindings.js';
+import { shortcutsFor } from './shortcuts.js';
+import { theme } from './theme.js';
 
-export function StatusBar() {
+interface Props {
+  modal?: Modal;
+  panel?: Panel;
+  sidebarVisible?: boolean;
+}
+
+export function StatusBar({ modal = 'none', panel = 'logs', sidebarVisible = true }: Props) {
+  const keys = shortcutsFor({ modal, panel, sidebarVisible });
   return (
     <Box>
       <Text>
-        <Text bold>q</Text> Quit  <Text bold>Tab</Text> Switch  <Text bold>↑↓</Text> Scroll  <Text bold>PgUp/PgDn</Text> Page  <Text bold>Ctrl+A/E</Text> Home/End  <Text bold>c</Text> Clear  <Text bold>f</Text> Filter  <Text bold>L</Text> Level  <Text bold>a</Text> All  <Text bold>r</Text> Restart  <Text bold>/</Text> Search  <Text bold>s</Text> Sort  <Text bold>o</Text> Open  <Text bold>e</Text> Env  <Text bold>p</Text> Pause  <Text bold>t</Text> Time  <Text bold>v</Text> Verbose  <Text bold>T</Text> Proxy
+        {keys.map((s, i) => (
+          <Text key={s.key + s.label}>
+            {i > 0 ? <Text color={theme.muted}>  </Text> : null}
+            <Text bold color={theme.accent}>{s.key}</Text>
+            <Text color={theme.muted}> {s.label}</Text>
+          </Text>
+        ))}
       </Text>
     </Box>
   );

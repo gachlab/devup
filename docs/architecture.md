@@ -78,10 +78,14 @@ src/
   tui/
     App.tsx                  Top-level Ink component
     LogsPanel.tsx            Logs view
-    StatsPanel.tsx           Stats view
-    StatusBar.tsx
-    ServiceList.tsx          Picker modal (f, r, o)
+    StatsPanel.tsx           Stats sidebar (APIs, then Webs)
+    StatusBar.tsx            Contextual shortcuts for the focused surface
+    StatusLine.tsx           System / stack totals and the remote write warning
+    ServiceList.tsx          Picker modal (f, r, o, e)
     SearchInput.tsx          / search input
+    theme.ts                 GrokNight tokens and sidebar width rules
+    crash-loop.ts            isCrashLooped / MAX_RESTARTS
+    shortcuts.ts             keys shown for logs, sidebar, or a modal
     tips.ts                  pure pickTip()
     hooks/
       useProcessManager.ts   wraps ProcessManager + logs/stats state

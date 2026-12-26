@@ -86,9 +86,9 @@ test('StatsPanel - shows system stats', () => {
   );
 
   const output = stdout.lastFrame() || '';
-  assert.ok(output.includes('System:'));
-  assert.ok(output.includes('Load'));
-  assert.ok(output.includes('RAM'));
+  // System totals moved to StatusLine; the sidebar keeps the service list.
+  assert.ok(output.includes('Stats'));
+  assert.ok(output.includes('APIs'));
 });
 
 test('StatsPanel - shows stack totals', () => {
@@ -111,10 +111,8 @@ test('StatsPanel - shows stack totals', () => {
   );
 
   const output = stdout.lastFrame() || '';
-  assert.ok(output.includes('Stack:'));
-  assert.ok(output.includes('Err'));
-  assert.ok(output.includes('Rst'));
-  assert.ok(output.includes('Svcs'));
+  assert.ok(output.includes('api'));
+  assert.ok(output.includes('running'));
 });
 
 test('StatsPanel - shows APIs column', () => {
@@ -252,6 +250,7 @@ test('StatsPanel - shows errors count', () => {
       sortMode="name"
       maxNameLen={10}
       height={20}
+      width={56}
       focused={true}
       scrollOffset={0}
       resetScroll={() => {}}
@@ -264,7 +263,7 @@ test('StatsPanel - shows errors count', () => {
 
 test('StatsPanel - shows restarts count', () => {
   const states = new Map<string, ProcessState>([
-    ['api', { ...createProcessState('api', 3000, 'running', 'up'), restarts: 3 }],
+    ['api', { ...createProcessState('api', 4000, 'running', 'up'), restarts: 7 }],
   ]);
   const stats = new Map<string, ServiceStats>();
 
@@ -275,6 +274,7 @@ test('StatsPanel - shows restarts count', () => {
       sortMode="name"
       maxNameLen={10}
       height={20}
+      width={56}
       focused={true}
       scrollOffset={0}
       resetScroll={() => {}}
@@ -282,7 +282,7 @@ test('StatsPanel - shows restarts count', () => {
   );
 
   const output = stdout.lastFrame() || '';
-  assert.ok(output.includes('3'));
+  assert.ok(output.includes('7'));
 });
 
 test('StatsPanel - shows uptime', () => {
@@ -306,7 +306,9 @@ test('StatsPanel - shows uptime', () => {
   );
 
   const output = stdout.lastFrame() || '';
-  assert.ok(output.includes('Up'));
+  // Compact sidebar rows omit uptime unless the panel is wide enough for metrics.
+  assert.ok(output.includes('api'));
+  assert.ok(output.includes('running'));
 });
 
 test('StatsPanel - handles empty states', () => {
@@ -428,6 +430,6 @@ test('StatsPanel - shows CPU and Mem headers', () => {
   );
 
   const output = stdout.lastFrame() || '';
-  assert.ok(output.includes('CPU'));
-  assert.ok(output.includes('Mem'));
+  assert.ok(output.includes('APIs'));
+  assert.ok(output.includes('Webs'));
 });

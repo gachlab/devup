@@ -17,8 +17,10 @@ import { useBootSequence } from './hooks/useBootSequence.js';
 import { LogsPanel } from './LogsPanel.js';
 import { StatsPanel } from './StatsPanel.js';
 import { StatusBar } from './StatusBar.js';
+import { StatusLine } from './StatusLine.js';
 import { ServiceList } from './ServiceList.js';
 import { SearchInput } from './SearchInput.js';
+import { SIDEBAR_WIDTH, theme } from './theme.js';
 import type { RemoteProxy } from '../remote/proxy.js';
 import { switchService } from '../remote/switch.js';
 import { bootEnvName, resolveToggle } from '../remote/toggle.js';
@@ -61,15 +63,15 @@ interface Props {
 }
 
 export function App({ config, services, cliArgs, platform, env, baseCwd, proxyProvider, proxyOpts, logSink }: Props) {
-  const rows = useTerminalSize();
-  const logsHeight = Math.floor(rows * 0.65);
-  const statsHeight = rows - logsHeight - 2; // 2 for header + statusbar
+  const { rows, columns } = useTerminalSize();
   const maxNameLen = Math.max(...services.map(s => s.name.length), 10);
 
   // Declared before the manager so it can tear a proxy down as part of removal.
   const lazyProxies = useRef<Map<string, LazyProxy>>(new Map());
   const remoteProxies = useRef<Map<string, RemoteProxy>>(new Map());
   const pm = useProcessManager(platform, baseCwd, env, logSink, lazyProxies, remoteProxies);
+  const remoteBanner = [...pm.states.values()].some(s => s.remote && !s.remote.readOnly) ? 1 : 0;
+  const bodyHeight = Math.max(4, rows - 3 - remoteBanner); // header + status + shortcuts
   const externals = useRef<ExternalProc[]>([]);
   const bootAbort = useRef(new AbortController());
 
@@ -78,14 +80,13 @@ export function App({ config, services, cliArgs, platform, env, baseCwd, proxyPr
     onClearLogs: pm.clearLogs,
     onToggleProxy: () => {},
     initialProxyEnabled: !!proxyProvider && !!proxyOpts,
+    columns,
   });
 
   // Both memoised because they are `useControlPlane` effect deps, and a fresh
-  // object per render tears the socket server down and rebuilds it. `setLogs`
-  // renders once per log line, so a chatty stack rebuilt it hundreds of times a
-  // second — measured at 615 restarts in ten seconds — and every streaming
-  // client had its connection destroyed each time, since `close()` calls
-  // `destroy()` on all of them.
+  // object per render tears the socket server down and rebuilds it. Log lines
+  // are batched (`LOG_FLUSH_MS`), but a filter or a resize still re-renders,
+  // and a fresh object here would rebuild the socket on those too.
   //
   // `config.profiles ?? {}` is the one that bites in practice: with no
   // `profiles` in the config — the common case — the `{}` is new every render.
@@ -215,28 +216,38 @@ export function App({ config, services, cliArgs, platform, env, baseCwd, proxyPr
   const icon = config.icon ?? '📦';
   const modeLabel = cliArgs.lazy && config.lazy ? 'lazy' : 'normal';
 
+  // Compact by default. On a wide terminal the sidebar grows enough to show
+  // CPU / mem / err / rst / up, which the issue asked for when width allows.
+  const sidebarWidth = columns >= 120
+    ? Math.min(56, columns - 40)
+    : Math.min(SIDEBAR_WIDTH, Math.max(24, columns - 24));
+
   return (
-    <Box flexDirection="column" height={rows}>
+    <Box flexDirection="column" height={rows} backgroundColor={theme.canvas}>
       <Box>
-        <Text bold color="cyan"> {icon} {config.name} — devup — {services.length} services ({modeLabel}) </Text>
-        {activeTip && <Text dimColor> · {activeTip}</Text>}
+        <Text bold color={theme.accent}> {icon} {config.name} — devup — {services.length} services ({modeLabel}) </Text>
+        {activeTip && <Text color={theme.muted}> · {activeTip}</Text>}
       </Box>
 
-      <LogsPanel
-        logs={pm.logs} filter={kb.logFilter} searchTerm={kb.searchTerm}
-        paused={kb.logsPaused} showTimestamps={kb.showTimestamps}
-        maxNameLen={maxNameLen} height={logsHeight} focused={kb.panel === 'logs'}
-        scrollOffset={kb.logsScrollOffset} resetScroll={kb.resetLogsScroll} onMaxOffset={kb.setLogsMaxOffset}
-        levelFilter={kb.levelFilter}
-        filteredColorIdx={kb.logFilter ? (pm.states.get(kb.logFilter)?.colorIdx ?? null) : null}
-      />
-
-      <StatsPanel
-        states={pm.states} stats={pm.stats} sortMode={kb.sortMode}
-        maxNameLen={maxNameLen} height={statsHeight} focused={kb.panel === 'stats'}
-        scrollOffset={kb.statsScrollOffset} resetScroll={kb.resetStatsScroll} onMaxOffset={kb.setStatsMaxOffset}
-        verbose={kb.verboseStats}
-      />
+      <Box flexDirection="row" height={bodyHeight}>
+        {kb.sidebarVisible && (
+          <StatsPanel
+            states={pm.states} stats={pm.stats} sortMode={kb.sortMode}
+            maxNameLen={maxNameLen} height={bodyHeight} width={sidebarWidth}
+            focused={kb.panel === 'stats'}
+            scrollOffset={kb.statsScrollOffset} resetScroll={kb.resetStatsScroll} onMaxOffset={kb.setStatsMaxOffset}
+            verbose={kb.verboseStats}
+          />
+        )}
+        <LogsPanel
+          logs={pm.logs} filter={kb.logFilter} searchTerm={kb.searchTerm}
+          paused={kb.logsPaused} showTimestamps={kb.showTimestamps}
+          maxNameLen={maxNameLen} height={bodyHeight} focused={kb.panel === 'logs'}
+          scrollOffset={kb.logsScrollOffset} resetScroll={kb.resetLogsScroll} onMaxOffset={kb.setLogsMaxOffset}
+          levelFilter={kb.levelFilter}
+          filteredColorIdx={kb.logFilter ? (pm.states.get(kb.logFilter)?.colorIdx ?? null) : null}
+        />
+      </Box>
 
       {kb.modal === 'filter' && (
         <ServiceList title="Filter by service" services={pm.states} onSelect={handleFilterSelect} onClose={() => kb.setModal('none')} />
@@ -254,7 +265,8 @@ export function App({ config, services, cliArgs, platform, env, baseCwd, proxyPr
         <SearchInput onSubmit={kb.setSearch} onClose={() => kb.setModal('none')} />
       )}
 
-      <StatusBar />
+      <StatusLine states={pm.states} stats={pm.stats} sortMode={kb.sortMode} />
+      <StatusBar modal={kb.modal} panel={kb.panel} sidebarVisible={kb.sidebarVisible} />
     </Box>
   );
 }

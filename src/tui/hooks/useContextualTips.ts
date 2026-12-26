@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ProcessState } from '../../process/types.js';
 import { pickTip } from '../tips.js';
-import { isCrashLooped } from '../StatsPanel.js';
+import { isCrashLooped } from '../crash-loop.js';
 
 /** Surfaces a one-liner tip in teachable moments (high log volume, crash
  *  loop, etc.). Each tip shows at most once per session and auto-clears

@@ -5,6 +5,11 @@ All notable changes to `@gachlab/devup` are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- **TUI sidebar + logs** (#159). APIs and Webs sit in a left column; `b` hides and shows it. Below 80 columns it starts hidden. The shortcuts bar lists only the keys for the focused surface. Chrome uses a dark canvas and a magenta accent. `isCrashLooped` / `MAX_RESTARTS` move to `src/tui/crash-loop.ts`.
+
 ## [0.20.1] — 2026-11-16
 
 One crash fix (#156, shipped in #157): a `spawn EBADF` — thrown synchronously

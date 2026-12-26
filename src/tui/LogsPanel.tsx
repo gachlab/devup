@@ -2,17 +2,18 @@ import React, { useEffect, useMemo } from 'react';
 import { Box, Text } from 'ink';
 import type { LogEntry } from './hooks/useProcessManager.js';
 import { tagColors, compileSearchPattern } from '../utils.js';
+import { theme } from './theme.js';
 
 /** Border color resolution rules:
- *  - focused wins (cyan), so the active-pane affordance is never lost
+ *  - focused wins (accent), so the active-pane affordance is never lost
  *  - filtered + we know the service color → use it (subtle reinforcement)
- *  - otherwise gray */
+ *  - otherwise the dim border token */
 export function resolveBorder(focused: boolean, filter: string | null, filteredColorIdx: number | null): string {
-  if (focused) return 'cyan';
+  if (focused) return theme.accent;
   if (filter && filteredColorIdx !== null && filteredColorIdx >= 0) {
     return tagColors[filteredColorIdx % tagColors.length]!;
   }
-  return 'gray';
+  return theme.border;
 }
 
 interface Props {
@@ -75,8 +76,8 @@ export function LogsPanel({ logs, filter, searchTerm, paused, showTimestamps, ma
   ].filter(Boolean).join(' ');
 
   return (
-    <Box flexDirection="column" borderStyle="round" borderColor={resolveBorder(focused, filter, filteredColorIdx)} height={height}>
-      <Box><Text bold color="cyan"> {label} </Text></Box>
+    <Box flexDirection="column" borderStyle="single" borderColor={resolveBorder(focused, filter, filteredColorIdx)} height={height} flexGrow={1}>
+      <Box><Text bold color={theme.accent}> {label} </Text></Box>
       {visible.map((entry, i) => {
         const color = tagColors[entry.colorIdx % tagColors.length]!;
         const ts = showTimestamps ? new Date(entry.ts).toLocaleTimeString('en-GB') + ' ' : '';
@@ -84,10 +85,12 @@ export function LogsPanel({ logs, filter, searchTerm, paused, showTimestamps, ma
         const isMatch = matcher ? matcher.test(line) : false;
         return (
           <Box key={i}>
-            {showTimestamps && <Text dimColor>{ts}</Text>}
+            {showTimestamps && <Text color={theme.muted}>{ts}</Text>}
             <Text color={color}>[{entry.svcName.padEnd(maxNameLen)}]</Text>
             <Text> </Text>
-            {isMatch ? <Text backgroundColor="yellow" color="black">{line}</Text> : <Text>{line}</Text>}
+            {isMatch
+              ? <Text backgroundColor={theme.searchBg} color={theme.searchFg}>{line}</Text>
+              : <Text color={theme.fg}>{line}</Text>}
           </Box>
         );
       })}
