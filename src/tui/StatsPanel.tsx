@@ -64,7 +64,7 @@ function Row({ name, st, stat, ml, verbose, metrics }: {
 
   const main = (
     <Text>
-      {indicator} <Text color={color}>{name.padEnd(ml)}</Text> {port} <Text color={sc} bold={looped || (!!remote && !remote.readOnly)}>{statusLabel.padEnd(8)}</Text>
+      {indicator} <Text color={color}>{(name.length > ml ? name.slice(0, ml) : name.padEnd(ml))}</Text> {port} <Text color={sc} bold={looped || (!!remote && !remote.readOnly)}>{statusLabel.padEnd(8)}</Text>
       {metrics && !remote && <> {(stat?.cpu ?? '-').padStart(6)} {(stat?.mem ?? '-').padStart(8)} {String(st.errors).padStart(3)} {String(st.restarts).padStart(3)} {up.padStart(6)}</>}
       {metrics && remote && <> {'-'.padStart(6)} {'-'.padStart(8)} {String(st.errors).padStart(3)} {String(st.restarts).padStart(3)} {up.padStart(6)}</>}
     </Text>
@@ -149,10 +149,14 @@ export function StatsPanel({ states, stats, sortMode, maxNameLen, height, width 
     : '';
   const scrolled = effectiveOffset > 0;
   const metrics = sidebarShowsMetrics(width);
-  const ml = Math.min(maxNameLen, Math.max(8, width - (metrics ? 36 : 18)));
+  // Inner width minus glyph, port, status, and the metric columns. Names longer
+  // than this are sliced: padEnd alone would leave them wide enough to wrap.
+  const inner = Math.max(1, width - 2);
+  const reserved = metrics ? 48 : 17;
+  const ml = Math.min(maxNameLen, Math.max(4, inner - reserved));
 
   return (
-    <Box flexDirection="column" borderStyle="single" borderColor={focused ? theme.accent : theme.border} height={height} width={width}>
+    <Box flexDirection="column" flexShrink={0} borderStyle="single" borderColor={focused ? theme.accent : theme.border} height={height} width={width}>
       <Box>
         <Text bold color={theme.accent}> Stats {positionInfo}</Text>
         {scrolled && <Text color={theme.warn}> [SCROLL]</Text>}

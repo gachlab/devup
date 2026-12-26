@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
-- **TUI sidebar + logs** (#159). APIs and Webs sit in a left column; `b` hides and shows it. Below 80 columns it starts hidden. The shortcuts bar lists only the keys for the focused surface. Chrome uses a dark canvas and a magenta accent. `isCrashLooped` / `MAX_RESTARTS` move to `src/tui/crash-loop.ts`.
+- **TUI sidebar + logs** (#159). APIs and Webs sit in a left column; `b` hides and shows it. Below 80 columns it starts hidden. The shortcuts bar lists only the keys for the focused surface. Chrome uses a dark canvas and a magenta accent. `isCrashLooped` / `MAX_RESTARTS` move to `src/tui/crash-loop.ts`. The sidebar keeps its width, and a long log line is clipped to the logs pane, so a service row stays on one line.
 
 ## [0.20.1] — 2026-11-16
 

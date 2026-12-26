@@ -1,0 +1,14 @@
+import net from 'node:net';
+
+const port = 39101;
+const server = net.createServer(socket => {
+  socket.on('error', () => {});
+  socket.end('ok\n');
+});
+server.listen(port, () => {
+  console.log(`api listening on ${port}`);
+  // Longer than a narrow logs pane, so a layout that lets one line set the
+  // row width shows up as a wrapped sidebar instead of a clipped log.
+  console.log(`api payload ${'x'.repeat(160)}`);
+});
+process.on('SIGTERM', () => { server.close(); process.exit(0); });

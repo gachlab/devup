@@ -14,7 +14,7 @@ export function StatusBar({ modal = 'none', panel = 'logs', sidebarVisible = tru
   const keys = shortcutsFor({ modal, panel, sidebarVisible });
   return (
     <Box>
-      <Text>
+      <Text wrap="truncate-end">
         {keys.map((s, i) => (
           <Text key={s.key + s.label}>
             {i > 0 ? <Text color={theme.muted}>  </Text> : null}

@@ -24,6 +24,8 @@ interface Props {
   showTimestamps: boolean;
   maxNameLen: number;
   height: number;
+  /** Columns this panel may occupy, border included. Long lines are clipped to it. */
+  width?: number;
   focused: boolean;
   scrollOffset: number;
   resetScroll: () => void;
@@ -35,7 +37,15 @@ interface Props {
   filteredColorIdx?: number | null;
 }
 
-export function LogsPanel({ logs, filter, searchTerm, paused, showTimestamps, maxNameLen, height, focused, scrollOffset, resetScroll, onMaxOffset, levelFilter = 'all', filteredColorIdx = null }: Props) {
+/** Keep a log row on one terminal line. The tail is replaced by an ellipsis. */
+export function clipLine(text: string, budget: number): string {
+  if (budget <= 0) return '';
+  if (text.length <= budget) return text;
+  if (budget === 1) return '…';
+  return text.slice(0, budget - 1) + '…';
+}
+
+export function LogsPanel({ logs, filter, searchTerm, paused, showTimestamps, maxNameLen, height, width, focused, scrollOffset, resetScroll, onMaxOffset, levelFilter = 'all', filteredColorIdx = null }: Props) {
   const byService = filter ? logs.filter(l => l.svcName === filter) : logs;
   const filtered = levelFilter === 'all'
     ? byService
@@ -63,6 +73,7 @@ export function LogsPanel({ logs, filter, searchTerm, paused, showTimestamps, ma
   const matcher = useMemo(() => compileSearchPattern(searchTerm), [searchTerm]);
 
   const scrolled = effectiveOffset > 0;
+  const inner = width === undefined ? undefined : Math.max(1, width - 2);
   const label = [
     'Logs',
     filter ? `[${filter}]` : '',
@@ -74,19 +85,22 @@ export function LogsPanel({ logs, filter, searchTerm, paused, showTimestamps, ma
     `${filtered.length} lines`,
     focused && totalLines > 0 ? `(${startIndex + 1}-${endIndex}/${totalLines})` : '',
   ].filter(Boolean).join(' ');
+  const header = inner === undefined ? ` ${label} ` : clipLine(` ${label} `, inner);
 
   return (
-    <Box flexDirection="column" borderStyle="single" borderColor={resolveBorder(focused, filter, filteredColorIdx)} height={height} flexGrow={1}>
-      <Box><Text bold color={theme.accent}> {label} </Text></Box>
+    <Box flexDirection="column" borderStyle="single" borderColor={resolveBorder(focused, filter, filteredColorIdx)} height={height} width={width} flexGrow={width === undefined ? 1 : 0} flexShrink={1} minWidth={0} overflow="hidden">
+      <Box><Text bold color={theme.accent} wrap="truncate-end">{header}</Text></Box>
       {visible.map((entry, i) => {
         const color = tagColors[entry.colorIdx % tagColors.length]!;
         const ts = showTimestamps ? new Date(entry.ts).toLocaleTimeString('en-GB') + ' ' : '';
-        const line = entry.text;
-        const isMatch = matcher ? matcher.test(line) : false;
+        const tag = `[${entry.svcName.padEnd(maxNameLen)}]`;
+        const prefixLen = (showTimestamps ? ts.length : 0) + tag.length + 1;
+        const line = inner === undefined ? entry.text : clipLine(entry.text, inner - prefixLen);
+        const isMatch = matcher ? matcher.test(entry.text) : false;
         return (
-          <Box key={i}>
+          <Box key={i} width={inner} overflow="hidden">
             {showTimestamps && <Text color={theme.muted}>{ts}</Text>}
-            <Text color={color}>[{entry.svcName.padEnd(maxNameLen)}]</Text>
+            <Text color={color}>{tag}</Text>
             <Text> </Text>
             {isMatch
               ? <Text backgroundColor={theme.searchBg} color={theme.searchFg}>{line}</Text>

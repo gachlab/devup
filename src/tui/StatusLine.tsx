@@ -41,7 +41,7 @@ export function StatusLine({ states, stats, sortMode }: Props) {
   return (
     <Box flexDirection="column">
       <Box>
-        <Text color={theme.muted}>
+        <Text color={theme.muted} wrap="truncate-end">
           System: {cpus}c Load {load} RAM {usedGB}/{totalGB}GB
           {' │ '}
           Stack: CPU {totalCpu.toFixed(1)}% RAM {stackMem} Err {totalErrors} Rst {totalRestarts} Svcs {names.length}
@@ -51,8 +51,7 @@ export function StatusLine({ states, stats, sortMode }: Props) {
       </Box>
       {writableRemotes.length > 0 && (
         <Box>
-          <Text color={theme.accent} bold> {writableRemotes.length} remote → {remoteEnvs.join(', ')} — writes reach it: </Text>
-          <Text color={theme.accent}>{writableRemotes.map(s => s.svc.name).join(', ')}</Text>
+          <Text color={theme.accent} bold wrap="truncate-end"> {writableRemotes.length} remote → {remoteEnvs.join(', ')} — writes reach it: {writableRemotes.map(s => s.svc.name).join(', ')}</Text>
         </Box>
       )}
     </Box>

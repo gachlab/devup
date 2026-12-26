@@ -21,8 +21,9 @@ export const SIDEBAR_MIN_COLUMNS = 80;
 /** Default sidebar width in columns, including its border. */
 export const SIDEBAR_WIDTH = 36;
 
-/** CPU / mem / err / rst / up appear on the row only when the sidebar is this wide. */
-export const SIDEBAR_METRICS_WIDTH = 52;
+/** CPU / mem / err / rst / up appear on the row only when the sidebar is this wide.
+ *  60 leaves room for the border, a short name, and the five metric columns. */
+export const SIDEBAR_METRICS_WIDTH = 60;
 
 export function defaultSidebarVisible(columns: number): boolean {
   return columns >= SIDEBAR_MIN_COLUMNS;

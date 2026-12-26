@@ -20,7 +20,7 @@ import { StatusBar } from './StatusBar.js';
 import { StatusLine } from './StatusLine.js';
 import { ServiceList } from './ServiceList.js';
 import { SearchInput } from './SearchInput.js';
-import { SIDEBAR_WIDTH, theme } from './theme.js';
+import { SIDEBAR_METRICS_WIDTH, SIDEBAR_WIDTH, theme } from './theme.js';
 import type { RemoteProxy } from '../remote/proxy.js';
 import { switchService } from '../remote/switch.js';
 import { bootEnvName, resolveToggle } from '../remote/toggle.js';
@@ -219,17 +219,18 @@ export function App({ config, services, cliArgs, platform, env, baseCwd, proxyPr
   // Compact by default. On a wide terminal the sidebar grows enough to show
   // CPU / mem / err / rst / up, which the issue asked for when width allows.
   const sidebarWidth = columns >= 120
-    ? Math.min(56, columns - 40)
+    ? Math.min(SIDEBAR_METRICS_WIDTH, columns - 40)
     : Math.min(SIDEBAR_WIDTH, Math.max(24, columns - 24));
+  const logsWidth = kb.sidebarVisible ? Math.max(20, columns - sidebarWidth) : columns;
 
   return (
-    <Box flexDirection="column" height={rows} backgroundColor={theme.canvas}>
+    <Box flexDirection="column" height={rows} width={columns} backgroundColor={theme.canvas}>
       <Box>
         <Text bold color={theme.accent}> {icon} {config.name} — devup — {services.length} services ({modeLabel}) </Text>
         {activeTip && <Text color={theme.muted}> · {activeTip}</Text>}
       </Box>
 
-      <Box flexDirection="row" height={bodyHeight}>
+      <Box flexDirection="row" height={bodyHeight} width={columns}>
         {kb.sidebarVisible && (
           <StatsPanel
             states={pm.states} stats={pm.stats} sortMode={kb.sortMode}
@@ -242,7 +243,7 @@ export function App({ config, services, cliArgs, platform, env, baseCwd, proxyPr
         <LogsPanel
           logs={pm.logs} filter={kb.logFilter} searchTerm={kb.searchTerm}
           paused={kb.logsPaused} showTimestamps={kb.showTimestamps}
-          maxNameLen={maxNameLen} height={bodyHeight} focused={kb.panel === 'logs'}
+          maxNameLen={maxNameLen} height={bodyHeight} width={logsWidth} focused={kb.panel === 'logs'}
           scrollOffset={kb.logsScrollOffset} resetScroll={kb.resetLogsScroll} onMaxOffset={kb.setLogsMaxOffset}
           levelFilter={kb.levelFilter}
           filteredColorIdx={kb.logFilter ? (pm.states.get(kb.logFilter)?.colorIdx ?? null) : null}

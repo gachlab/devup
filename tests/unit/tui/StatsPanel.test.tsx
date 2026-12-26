@@ -188,6 +188,8 @@ test('StatsPanel - shows service status', () => {
 
   const output = stdout.lastFrame() || '';
   assert.ok(output.includes('running'));
+  const row = output.split('\n').find(line => line.includes('3000'));
+  assert.ok(row?.includes('running'), `status wrapped off the port line: ${output}`);
 });
 
 test('StatsPanel - shows service health indicator', () => {
@@ -250,7 +252,7 @@ test('StatsPanel - shows errors count', () => {
       sortMode="name"
       maxNameLen={10}
       height={20}
-      width={56}
+      width={60}
       focused={true}
       scrollOffset={0}
       resetScroll={() => {}}
@@ -274,7 +276,7 @@ test('StatsPanel - shows restarts count', () => {
       sortMode="name"
       maxNameLen={10}
       height={20}
-      width={56}
+      width={60}
       focused={true}
       scrollOffset={0}
       resetScroll={() => {}}

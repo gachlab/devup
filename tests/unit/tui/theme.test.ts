@@ -23,9 +23,9 @@ describe('sidebar visibility', () => {
   });
 
   it('shows metrics only when the sidebar is wide enough', () => {
-    assert.equal(SIDEBAR_METRICS_WIDTH, 52);
-    assert.equal(sidebarShowsMetrics(51), false);
-    assert.equal(sidebarShowsMetrics(52), true);
+    assert.equal(SIDEBAR_METRICS_WIDTH, 60);
+    assert.equal(sidebarShowsMetrics(59), false);
+    assert.equal(sidebarShowsMetrics(60), true);
   });
 });
 

@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert';
 import { render } from 'ink-testing-library';
 import React from 'react';
 import type { LogEntry } from '../../../src/tui/hooks/useProcessManager.js';
-import { LogsPanel } from '../../../src/tui/LogsPanel.js';
+import { clipLine, LogsPanel } from '../../../src/tui/LogsPanel.js';
 
 test('LogsPanel - renders with focused border', () => {
   const logs: LogEntry[] = [
@@ -343,6 +343,44 @@ test('LogsPanel - bottomOffset shifts view backwards', () => {
   assert.ok(output.includes('Log line 15'), 'expected line 15 visible');
   assert.ok(!output.includes('Log line 20'), 'last line must not be visible while scrolled up');
   assert.ok(output.includes('[SCROLL]'), 'should show SCROLL indicator when off bottom');
+});
+
+test('clipLine - keeps a short line and ellipsizes a long one', () => {
+  assert.equal(clipLine('short', 10), 'short');
+  assert.equal(clipLine('abcdefghij', 6), 'abcde…');
+  assert.equal(clipLine('abc', 1), '…');
+  assert.equal(clipLine('abc', 0), '');
+});
+
+test('LogsPanel - a long line stays inside the given width', () => {
+  const logs: LogEntry[] = [
+    { ts: Date.now(), svcName: 'api', colorIdx: 0, text: 'Z'.repeat(80), level: 'info' },
+  ];
+
+  const { stdout } = render(
+    <LogsPanel
+      logs={logs}
+      filter={null}
+      searchTerm={null}
+      paused={false}
+      showTimestamps={false}
+      maxNameLen={10}
+      height={8}
+      width={40}
+      focused={true}
+      scrollOffset={0}
+      resetScroll={() => {}}
+    />
+  );
+
+  const output = stdout.lastFrame() || '';
+  const rows = output.split('\n');
+  assert.equal(rows[0]?.length, 40, `border should be 40 columns, got: ${output}`);
+  const logRow = rows.find(line => line.includes('[api'));
+  assert.ok(logRow, `expected a log row, got: ${output}`);
+  assert.equal(logRow.length, 40, `log row wrapped or overflowed: ${JSON.stringify(logRow)}`);
+  assert.ok(logRow.includes('…'), `long line should be clipped, got: ${logRow}`);
+  assert.ok(!output.includes('Z'.repeat(40)), 'the clipped tail must not appear');
 });
 
 test('LogsPanel - MAX_SAFE_INTEGER scrolls to the oldest lines', () => {
