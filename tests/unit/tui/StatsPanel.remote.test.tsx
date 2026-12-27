@@ -3,6 +3,7 @@ import { strict as assert } from 'node:assert';
 import { render } from 'ink-testing-library';
 import React from 'react';
 import { StatsPanel, remoteLabel } from '../../../src/tui/StatsPanel.js';
+import { StatusLine } from '../../../src/tui/StatusLine.js';
 import type { ProcessState, RemoteState } from '../../../src/process/types.js';
 import type { ServiceStats } from '../../../src/tui/hooks/useProcessManager.js';
 
@@ -56,28 +57,31 @@ test('StatsPanel marks a remote row and names its environment', () => {
   assert.match(frame, /◈/);
 });
 
-test('StatsPanel warns while any remote service accepts writes', () => {
+test('StatusLine warns while any remote service accepts writes', () => {
   // Standing, not transient: for as long as the row is on screen a request
   // against that port changes data in a shared environment.
-  const frame = panel(new Map([['app-api', remoteState('app-api', 3000, qa)]]));
+  const states = new Map([['app-api', remoteState('app-api', 3000, qa)]]);
+  const frame = render(<StatusLine states={states} stats={empty} sortMode="name" />).lastFrame() ?? '';
   assert.match(frame, /1 remote → qa/);
 });
 
 test('the write warning fits on one line, and names the services', () => {
   // It lived in the header first and wrapped in half there. A standing notice
   // that is split across two lines is one people learn to skip.
-  const frame = panel(new Map([
+  const states = new Map([
     ['app-api', remoteState('app-api', 3000, qa)],
     ['rules-api', remoteState('rules-api', 3007, qa)],
-  ]));
+  ]);
+  const frame = render(<StatusLine states={states} stats={empty} sortMode="name" />).lastFrame() ?? '';
   const line = frame.split('\n').find(l => l.includes('remote →'));
   assert.ok(line, 'no warning line');
   assert.match(line!, /2 remote → qa — writes reach it: app-api, rules-api/);
 });
 
-test('StatsPanel stays quiet when every remote is read-only', () => {
+test('StatusLine stays quiet when every remote is read-only', () => {
   const ro: RemoteState = { ...qa, readOnly: true };
-  const frame = panel(new Map([['app-api', remoteState('app-api', 3000, ro)]]));
+  const states = new Map([['app-api', remoteState('app-api', 3000, ro)]]);
+  const frame = render(<StatusLine states={states} stats={empty} sortMode="name" />).lastFrame() ?? '';
   assert.ok(!/remote →/.test(frame), frame);
 });
 
@@ -93,7 +97,11 @@ test('StatsPanel shows the target instead of a command in verbose mode', () => {
   // There is no command to resolve and no extraEnv to redact; where the
   // traffic goes is the only thing verbose can usefully add.
   const frame = panel(new Map([['app-api', remoteState('app-api', 3000, qa)]]), true);
-  assert.match(frame, /https:\/\/app-api\.qa\.norelian\.com/);
+  assert.match(frame, /https:\/\/app-api\.qa\.norelian/);
+  assert.ok(!frame.includes('cmd:'), `remote verbose row showed a command: ${frame}`);
+  const target = frame.split('\n').find(line => line.includes('https://'));
+  assert.ok(target, `target row missing: ${frame}`);
+  assert.equal(target.length, 36, `target wrapped past the sidebar: ${JSON.stringify(target)}`);
 });
 
 test('StatsPanel reports no CPU or memory on the row itself', () => {
@@ -101,10 +109,8 @@ test('StatsPanel reports no CPU or memory on the row itself', () => {
   // 0.0% when nothing local is running, and matching the whole frame would
   // confuse "we sampled nothing" with "we sampled zero".
   const frame = panel(new Map([['app-api', remoteState('app-api', 3000, qa)]]));
-  // Matched on the row marker, not on the name: the write warning above also
-  // names the service, and it was the line this found first.
   const row = frame.split('\n').find(l => l.includes('◈'));
   assert.ok(row, 'no row for app-api');
-  // CPU and Mem columns, both blank.
-  assert.match(row!, /→qa\s+-\s+-\s+0/);
+  assert.match(row!, /→qa/);
+  assert.doesNotMatch(row!, /\d+\.\d+%/);
 });

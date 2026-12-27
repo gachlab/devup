@@ -1,5 +1,6 @@
 import { useInput } from 'ink';
 import React, { useState, useCallback, useRef } from 'react';
+import { resolveSidebarVisible } from '../theme.js';
 
 export type Modal = 'none' | 'filter' | 'restart' | 'open' | 'search' | 'remote';
 export type Panel = 'logs' | 'stats';
@@ -19,6 +20,8 @@ export interface KeyState {
   statsScrollOffset: number;
   levelFilter: LevelFilter;
   verboseStats: boolean;
+  /** `null` means follow the terminal width; a boolean is an explicit `b`. */
+  sidebarUser: boolean | null;
 }
 
 const SORT_MODES = ['name', 'mem', 'errors'] as const;
@@ -64,11 +67,13 @@ export function useKeyBindings(opts: {
   /** Whether proxy sync starts on. `devup --proxy` means "write the file":
    *  the TUI used to wait for `T` while the daemon wrote at once. */
   initialProxyEnabled?: boolean;
+  columns?: number;
 }) {
   const [state, setState] = useState<KeyState>({
     panel: 'logs', modal: 'none', logFilter: null, searchTerm: null,
     logsPaused: false, showTimestamps: false, sortIdx: 0, proxyEnabled: opts.initialProxyEnabled ?? false,
     logsScrollOffset: 0, statsScrollOffset: 0, levelFilter: 'all', verboseStats: false,
+    sidebarUser: null,
   });
 
   const LEVEL_CYCLE: LevelFilter[] = ['all', 'error', 'warn'];
@@ -80,6 +85,8 @@ export function useKeyBindings(opts: {
   // Infinity until a panel reports in, which keeps the old behaviour for a
   // render that has not measured yet.
   const limits = useRef<ScrollLimits>({ logs: Infinity, stats: Infinity });
+  const columnsRef = useRef(opts.columns ?? 80);
+  columnsRef.current = opts.columns ?? 80;
   // Content can shrink under the offset (`c`, a filter, a resize): clamp the
   // stored offset too, or the logs stay paused on an offset nothing shows.
   const setLogsMaxOffset = useCallback((max: number) => {
@@ -92,6 +99,7 @@ export function useKeyBindings(opts: {
   }, []);
 
   const isActive = process.stdin.isTTY ?? false;
+  const sidebarVisible = resolveSidebarVisible(state.sidebarUser, opts.columns ?? 80);
 
   useInput((input, key) => {
     // Ctrl+C quits from anywhere, a modal included: Ink does not turn it into
@@ -101,6 +109,7 @@ export function useKeyBindings(opts: {
     if (state.modal !== 'none') return;
 
     const l = limits.current;
+    const visible = resolveSidebarVisible(state.sidebarUser, columnsRef.current);
     if (input === 'q') opts.onQuit();
     // ── Scroll (ctrl + key first, so it does not collide with plain letters) ──
     else if (key.ctrl && input === 'a') scrollTo(setState, l, 'top');
@@ -115,7 +124,16 @@ export function useKeyBindings(opts: {
     else if (input === ']')             scrollBy(setState, l, +10);
     // ── Acciones ──
     else if (input === 'c') opts.onClearLogs();
-    else if (key.tab) setState(s => ({ ...s, panel: s.panel === 'logs' ? 'stats' : 'logs' }));
+    else if (key.tab) {
+      if (!visible) return;
+      setState(s => ({ ...s, panel: s.panel === 'logs' ? 'stats' : 'logs' }));
+    }
+    else if (input === 'b') {
+      setState(s => {
+        const next = !resolveSidebarVisible(s.sidebarUser, columnsRef.current);
+        return { ...s, sidebarUser: next, panel: next ? s.panel : 'logs' };
+      });
+    }
     else if (input === 'f') setModal('filter');
     else if (input === 'r') setModal('restart');
     else if (input === 'o') setModal('open');
@@ -130,13 +148,13 @@ export function useKeyBindings(opts: {
     else if (input === 'v') setState(s => ({ ...s, verboseStats: !s.verboseStats }));
   }, { isActive });
 
-  return { 
-    ...state, 
-    setModal, 
-    setFilter, 
-    setSearch, 
+  return {
+    ...state,
+    sidebarVisible,
+    setModal,
+    setFilter,
+    setSearch,
     sortMode: SORT_MODES[state.sortIdx]!,
-    // Funciones para resetear el scroll cuando cambia el contenido
     resetLogsScroll: useCallback(() => setState(s => ({ ...s, logsScrollOffset: 0 })), []),
     resetStatsScroll: useCallback(() => setState(s => ({ ...s, statsScrollOffset: 0 })), []),
     setLogsMaxOffset,

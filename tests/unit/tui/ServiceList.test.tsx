@@ -111,7 +111,7 @@ test('ServiceList - handles empty services list', () => {
   assert.ok(output.includes('↑↓ navigate'));
 });
 
-test('ServiceList - has cyan border', () => {
+test('ServiceList - has accent border', () => {
   const states = new Map<string, ProcessState>([
     ['api1', createProcessState('api1', 3000)],
   ]);

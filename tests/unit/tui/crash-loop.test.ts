@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { isCrashLooped, MAX_RESTARTS } from '../../../src/tui/StatsPanel.js';
+import { isCrashLooped, MAX_RESTARTS } from '../../../src/tui/crash-loop.js';
 import type { ProcessState } from '../../../src/process/types.js';
 import type { ServiceConfig } from '../../../src/config/types.js';
 

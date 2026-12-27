@@ -5,31 +5,28 @@ The whole keyboard surface and what each panel shows.
 ## Layout
 
 ```
-┌─ 📦 MyApp — devup — 12 services (lazy)  · tip: press / to search ─────┐
-│ Logs [filter:api] /error [PAUSED] [SCROLL] 432 lines (10-29/432)      │
-│ 10:24:13 [api      ] Listening on port 3000                           │
-│ 10:24:13 [api      ] Connected to mongo                               │
-│ 10:24:14 [web      ] vite v5 ready in 423 ms                          │
-│ …                                                                     │
-├────────────────────────────────────────────────────────────────────────┤
-│ Stats (1-12/12)  ⚠ 2 need attention  System: 8c Load 1.42 RAM 6.2GB   │
-│ APIs (5)                       │ Webs (7)                              │
-│ ● api          3000 running  … │ ● app-web   4200 running  …          │
-│ ✖ files-api    3013 looping  … │ ● admin-web 4204 running  …          │
-│ …                              │ …                                    │
-├────────────────────────────────────────────────────────────────────────┤
-│ q Quit  Tab Switch  ↑↓ Scroll  …  L Level  v Verbose  T Proxy         │
-└────────────────────────────────────────────────────────────────────────┘
+┌ 📦 MyApp — devup — 12 services (lazy)  · tip: press / to search ──────┐
+│ Stats          │ Logs [filter:api] /error [PAUSED] 432 lines          │
+│ APIs (5)       │ 10:24:13 [api      ] Listening on port 3000          │
+│ ● api    3000  │ 10:24:13 [api      ] Connected to mongo              │
+│ ✖ files  3013  │ 10:24:14 [web      ] vite v5 ready in 423 ms         │
+│ Webs (7)       │ …                                                    │
+│ ● app    4200  │                                                      │
+├────────────────┴──────────────────────────────────────────────────────┤
+│ System: 8c Load 1.42 RAM 6.2/16.0GB │ Stack: CPU 12.5% RAM 1.1 GB     │
+│ q Quit  Tab Switch  b Sidebar  ↑↓ Scroll  / Search  f Filter  …      │
+└───────────────────────────────────────────────────────────────────────┘
 ```
 
-Top: project header. Middle: split panes (Logs above, Stats below). Bottom: status bar with all keybindings.
+Top: project header. Left: Stats sidebar with APIs and Webs. Right: logs. Bottom: system/stack status line, then a shortcuts bar that lists only the keys for the focused surface. `b` hides and shows the sidebar; below 80 columns it starts hidden.
 
 ## Keybindings
 
 | Key | Action |
 |---|---|
 | `q` / `Ctrl+C` | Quit. Stops every spawned process (kill-tree). Hits the cleanup grace window (3 s) before SIGKILL. `Ctrl+C` works with a modal open too |
-| `Tab` | Switch focus between Logs and Stats |
+| `Tab` | Switch focus between Logs and the Stats sidebar (no-op while the sidebar is hidden) |
+| `b` | Hide or show the Stats sidebar |
 | `↑` / `↓` | Scroll the focused panel by 1 line/row |
 | `PgUp` / `PgDn` (or `[` / `]`, `Ctrl+B` / `Ctrl+F`) | Page up / page down (10 lines) |
 | `Ctrl+A` / `Ctrl+E` | Jump to top / bottom of the focused panel |
@@ -43,10 +40,11 @@ Top: project header. Middle: split panes (Logs above, Stats below). Bottom: stat
 | `s` | Cycle stats sort mode: `name → memory → errors → name` |
 | `r` | Open the restart modal |
 | `o` | Open a web service in the browser (TLS-aware when `--proxy` is active) |
+| `e` | Toggle a service between local and the remote environment |
 | `v` | Toggle verbose stats (show resolved `cmd`/args/env per service) |
 | `T` | Toggle reverse-proxy config sync (writes / pauses the file) |
 
-Service-picker modals (`f`, `r`, `o`) accept typed characters for fuzzy filtering.
+Service-picker modals (`f`, `r`, `o`, `e`) accept typed characters for fuzzy filtering.
 
 ## Logs panel
 
@@ -54,7 +52,7 @@ What you see:
 
 - **Header label**: `Logs [filter] /searchTerm (invalid regex) [level: error] [PAUSED] [SCROLL] N lines (start-end/total)`.
 - **Lines**: `[time] [service-name] message`. Time is shown when `t` is on. Service name is color-tagged.
-- **Search highlight**: matched substrings get a yellow background.
+- **Search highlight**: matched substrings get a magenta background.
 - **Level filter**: when active, only lines whose detected level matches are shown (see [Health checks](./health-checks.md) for the level grammar).
 
 Behaviors:
@@ -68,7 +66,7 @@ Behaviors:
 
 ## Stats panel
 
-Two columns: APIs left, Webs right. Each row:
+A left sidebar, one column: APIs, then Webs. Compact rows show health, name, port and status. CPU, memory, errors, restarts and uptime appear when the sidebar is wide enough. Each row:
 
 ```
 H Service          Port  Status    CPU    Mem   Err Rst   Up
@@ -97,7 +95,7 @@ Verbose mode (`v`) adds two indented dim lines per row:
 
 Secret-looking keys (token / password / secret / key / auth, case-insensitive) are redacted to `***`.
 
-A `⚠ N need attention` counter appears in the panel header when at least one service is crash-looped. Press `r` and pick the looping service to give it a fresh restart budget.
+A `⚠ N need attention` counter appears on the status line when at least one service is crash-looped. Press `r` and pick the looping service to give it a fresh restart budget.
 
 A `⚠ RAM N%` banner appears when system RAM crosses 80 %, with the top three memory consumers listed. Hysteresis: it stays until usage drops below 75 %.
 
@@ -127,7 +125,7 @@ Cleanup runs once, however many ways it is triggered: a second `Ctrl+C` or signa
 
 ## Resizing the terminal
 
-devup listens for the `resize` event and recomputes the panel heights. The split is fixed at ~65/35 (logs/stats). For a very short terminal (less than ~12 rows) the panels still render but most stats may not be visible at once — use `↑`/`↓` to scroll.
+devup listens for the `resize` event and recomputes the panel size. The sidebar is a left column; logs take the rest. On a wide terminal the sidebar grows enough to show CPU, memory, errors, restarts and uptime. Below 80 columns the sidebar starts hidden. For a very short terminal (less than ~12 rows) the panels still render but most services may not be visible at once — use `↑`/`↓` to scroll.
 
 ## Not-TTY mode
 

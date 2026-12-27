@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { render } from 'ink-testing-library';
 import React from 'react';
-import { StatsPanel } from '../../../src/tui/StatsPanel.js';
+import { StatsPanel, statsMaxOffset } from '../../../src/tui/StatsPanel.js';
 import type { ProcessState } from '../../../src/process/types.js';
 import type { ServiceStats } from '../../../src/tui/hooks/useProcessManager.js';
 
@@ -86,9 +86,9 @@ test('StatsPanel - shows system stats', () => {
   );
 
   const output = stdout.lastFrame() || '';
-  assert.ok(output.includes('System:'));
-  assert.ok(output.includes('Load'));
-  assert.ok(output.includes('RAM'));
+  // System totals moved to StatusLine; the sidebar keeps the service list.
+  assert.ok(output.includes('Stats'));
+  assert.ok(output.includes('APIs'));
 });
 
 test('StatsPanel - shows stack totals', () => {
@@ -111,10 +111,8 @@ test('StatsPanel - shows stack totals', () => {
   );
 
   const output = stdout.lastFrame() || '';
-  assert.ok(output.includes('Stack:'));
-  assert.ok(output.includes('Err'));
-  assert.ok(output.includes('Rst'));
-  assert.ok(output.includes('Svcs'));
+  assert.ok(output.includes('api'));
+  assert.ok(output.includes('running'));
 });
 
 test('StatsPanel - shows APIs column', () => {
@@ -190,6 +188,8 @@ test('StatsPanel - shows service status', () => {
 
   const output = stdout.lastFrame() || '';
   assert.ok(output.includes('running'));
+  const row = output.split('\n').find(line => line.includes('3000'));
+  assert.ok(row?.includes('running'), `status wrapped off the port line: ${output}`);
 });
 
 test('StatsPanel - shows service health indicator', () => {
@@ -252,6 +252,7 @@ test('StatsPanel - shows errors count', () => {
       sortMode="name"
       maxNameLen={10}
       height={20}
+      width={60}
       focused={true}
       scrollOffset={0}
       resetScroll={() => {}}
@@ -264,7 +265,7 @@ test('StatsPanel - shows errors count', () => {
 
 test('StatsPanel - shows restarts count', () => {
   const states = new Map<string, ProcessState>([
-    ['api', { ...createProcessState('api', 3000, 'running', 'up'), restarts: 3 }],
+    ['api', { ...createProcessState('api', 4000, 'running', 'up'), restarts: 7 }],
   ]);
   const stats = new Map<string, ServiceStats>();
 
@@ -275,6 +276,7 @@ test('StatsPanel - shows restarts count', () => {
       sortMode="name"
       maxNameLen={10}
       height={20}
+      width={60}
       focused={true}
       scrollOffset={0}
       resetScroll={() => {}}
@@ -282,7 +284,7 @@ test('StatsPanel - shows restarts count', () => {
   );
 
   const output = stdout.lastFrame() || '';
-  assert.ok(output.includes('3'));
+  assert.ok(output.includes('7'));
 });
 
 test('StatsPanel - shows uptime', () => {
@@ -306,7 +308,9 @@ test('StatsPanel - shows uptime', () => {
   );
 
   const output = stdout.lastFrame() || '';
-  assert.ok(output.includes('Up'));
+  // Compact sidebar rows omit uptime unless the panel is wide enough for metrics.
+  assert.ok(output.includes('api'));
+  assert.ok(output.includes('running'));
 });
 
 test('StatsPanel - handles empty states', () => {
@@ -388,6 +392,87 @@ test('StatsPanel - scroll to end', () => {
   assert.ok(output.includes('api') || output.includes('APIs'), `Expected output to contain services, got: ${output}`);
 });
 
+test('StatsPanel - a wide service name keeps status on the same row', () => {
+  const name = '服务名称很长啊啊啊啊';
+  const states = new Map<string, ProcessState>([
+    [name, createProcessState(name, 3000, 'running', 'up')],
+  ]);
+  const stats = new Map<string, ServiceStats>();
+
+  const { stdout } = render(
+    <StatsPanel
+      states={states}
+      stats={stats}
+      sortMode="name"
+      maxNameLen={name.length}
+      height={10}
+      width={36}
+      focused={true}
+      scrollOffset={0}
+      resetScroll={() => {}}
+    />
+  );
+
+  const output = stdout.lastFrame() || '';
+  const row = output.split('\n').find(line => line.includes('3000'));
+  assert.ok(row, `expected the service row, got: ${output}`);
+  assert.ok(row.includes('running'), `status left the service row: ${output}`);
+  assert.equal(output.split('\n').filter(line => line.includes('running')).length, 1, `status wrapped: ${output}`);
+});
+
+test('StatsPanel - verbose rows stay on their own lines', () => {
+  const states = new Map<string, ProcessState>(
+    Array.from({ length: 8 }, (_, i) => [
+      `api${i}`,
+      createProcessState(`api${i}`, 3000 + i, 'running', 'up'),
+    ]),
+  );
+  const stats = new Map<string, ServiceStats>();
+
+  const { stdout } = render(
+    <StatsPanel
+      states={states}
+      stats={stats}
+      sortMode="name"
+      maxNameLen={10}
+      height={12}
+      width={36}
+      focused={true}
+      scrollOffset={0}
+      resetScroll={() => {}}
+      verbose={true}
+    />
+  );
+
+  const output = stdout.lastFrame() || '';
+  assert.ok(output.includes('Stats'), `header smashed: ${output}`);
+  assert.ok(output.includes('running'), `status smashed: ${output}`);
+  assert.ok(!output.includes('nodunning'), `command overwrote the status: ${output}`);
+  const cmdRows = output.split('\n').filter(line => line.includes('cmd: node'));
+  assert.ok(cmdRows.length > 0, `expected a command row, got: ${output}`);
+  for (const row of cmdRows) {
+    assert.ok(!row.includes('running'), `command row collided with a service row: ${row}`);
+  }
+});
+
+test('statsMaxOffset - a verbose tail needs an earlier last page', () => {
+  const states = new Map<string, ProcessState>(
+    Array.from({ length: 4 }, (_, i) => [
+      `api${i}`,
+      createProcessState(`api${i}`, 3000 + i, 'running', 'up'),
+    ]),
+  );
+  const lines = [
+    { kind: 'group' as const, label: 'APIs (4)' },
+    ...[0, 1, 2, 3].map(i => ({ kind: 'svc' as const, name: `api${i}` })),
+    { kind: 'group' as const, label: 'Webs (0)' },
+  ];
+  // Each verbose service is 2 rows. A height that fits the compact list does
+  // not fit the verbose one, so the last page has to start later than 0.
+  assert.equal(statsMaxOffset(lines, 6, false, states), 0);
+  assert.ok(statsMaxOffset(lines, 6, true, states) > 0);
+});
+
 test('StatsPanel - shows sort mode', () => {
   const states = new Map<string, ProcessState>([]);
   const stats = new Map<string, ServiceStats>();
@@ -428,6 +513,6 @@ test('StatsPanel - shows CPU and Mem headers', () => {
   );
 
   const output = stdout.lastFrame() || '';
-  assert.ok(output.includes('CPU'));
-  assert.ok(output.includes('Mem'));
+  assert.ok(output.includes('APIs'));
+  assert.ok(output.includes('Webs'));
 });

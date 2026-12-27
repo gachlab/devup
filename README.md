@@ -28,7 +28,7 @@ Built with TypeScript 6, Ink (React for terminals), and zero test dependencies (
 - **`errorPattern`** — only matching stderr lines bump the error counter (filters info-on-stderr noise).
 
 ### TUI
-- **Live logs and process stats** — CPU, memory, health, errors, restarts in a split-panel terminal UI.
+- **Live logs and process stats** — CPU, memory, health, errors, restarts in a sidebar + logs terminal UI. `b` hides the sidebar.
 - **Scrolling, search, filter** — ↑/↓/PgUp/PgDn/Home/End; auto-pause when you scroll up; regex search with `/pattern/flags`.
 - **Level filter** — `L` cycles `all → error → warn+error`.
 - **Verbose stats** — `v` expands rows to show resolved `cmd`/args/env (secrets redacted).

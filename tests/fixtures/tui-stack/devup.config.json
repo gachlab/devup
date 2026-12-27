@@ -1,0 +1,25 @@
+{
+  "name": "TuiStack",
+  "services": [
+    {
+      "name": "api",
+      "cwd": "api",
+      "cmd": "node",
+      "args": ["server.js"],
+      "type": "api",
+      "port": 39101,
+      "phase": 0,
+      "readyPattern": "listening"
+    },
+    {
+      "name": "web",
+      "cwd": "web",
+      "cmd": "node",
+      "args": ["server.js"],
+      "type": "web",
+      "port": 39102,
+      "phase": 1,
+      "readyPattern": "ready"
+    }
+  ]
+}

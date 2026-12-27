@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Box, Text, useInput } from 'ink';
+import { theme } from './theme.js';
 
 interface Props {
   onSubmit: (term: string | null) => void;
@@ -17,10 +18,10 @@ export function SearchInput({ onSubmit, onClose }: Props) {
   }, { isActive: process.stdin.isTTY ?? false });
 
   return (
-    <Box borderStyle="round" borderColor="yellow" paddingX={1}>
-      <Text bold color="yellow">Search: </Text>
-      <Text>{value}</Text>
-      <Text dimColor>█</Text>
+    <Box borderStyle="single" borderColor={theme.accent} paddingX={1}>
+      <Text bold color={theme.accent}>Search: </Text>
+      <Text color={theme.fg}>{value}</Text>
+      <Text color={theme.muted}>█</Text>
     </Box>
   );
 }

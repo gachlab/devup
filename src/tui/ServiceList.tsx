@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Box, Text, useInput } from 'ink';
 import type { ProcessState } from '../process/types.js';
+import { theme } from './theme.js';
 
 interface Props {
   title: string;
@@ -47,18 +48,18 @@ export function ServiceList({ title, services, onSelect, onClose, filterType }: 
   }, { isActive: process.stdin.isTTY ?? false });
 
   return (
-    <Box flexDirection="column" borderStyle="round" borderColor="cyan" paddingX={1}>
-      <Text bold color="cyan"> {title} {query && <Text color="yellow">[{query}]</Text>}</Text>
+    <Box flexDirection="column" borderStyle="single" borderColor={theme.accent} paddingX={1}>
+      <Text bold color={theme.accent}> {title} {query && <Text color={theme.warn}>[{query}]</Text>}</Text>
       {names.length === 0 ? (
-        <Text dimColor> (no matches) </Text>
+        <Text color={theme.muted}> (no matches) </Text>
       ) : (
         names.map((name, i) => (
           <Box key={name}>
-            <Text color={i === clamped ? 'cyan' : undefined} inverse={i === clamped}> {name} :{services.get(name)!.svc.originalPort ?? services.get(name)!.svc.port} </Text>
+            <Text color={i === clamped ? theme.accent : theme.fg} inverse={i === clamped}> {name} :{services.get(name)!.svc.originalPort ?? services.get(name)!.svc.port} </Text>
           </Box>
         ))
       )}
-      <Text dimColor>type to filter  ↑↓ navigate  Enter select  Esc clear/close</Text>
+      <Text color={theme.muted}>type to filter  ↑↓ navigate  Enter select  Esc clear/close</Text>
     </Box>
   );
 }

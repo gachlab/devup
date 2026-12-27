@@ -35,7 +35,7 @@ test('SearchInput - shows typed value', () => {
   assert.ok(output.includes('█'));
 });
 
-test('SearchInput - has yellow border and text', () => {
+test('SearchInput - has accent border and text', () => {
   const { stdout } = render(
     <SearchInput
       onSubmit={() => {}}
