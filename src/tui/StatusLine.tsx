@@ -12,7 +12,7 @@ interface Props {
   sortMode: string;
 }
 
-export function StatusLine({ states, stats, sortMode }: Props) {
+export const StatusLine = React.memo(function StatusLine({ states, stats, sortMode }: Props) {
   const names = [...states.keys()];
   const cpus = os.cpus().length;
   const totalGB = (os.totalmem() / 1024 / 1024 / 1024).toFixed(1);
@@ -56,4 +56,4 @@ export function StatusLine({ states, stats, sortMode }: Props) {
       )}
     </Box>
   );
-}
+});

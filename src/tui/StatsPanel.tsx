@@ -122,7 +122,7 @@ export function statsMaxOffset(lines: Line[], contentHeight: number, verbose: bo
   return Math.max(0, lines.length - 1);
 }
 
-export function StatsPanel({ states, stats, sortMode, maxNameLen, height, width = 36, focused, scrollOffset, resetScroll, onMaxOffset, verbose = false }: Props) {
+export const StatsPanel = React.memo(function StatsPanel({ states, stats, sortMode, maxNameLen, height, width = 36, focused, scrollOffset, resetScroll, onMaxOffset, verbose = false }: Props) {
   const names = [...states.keys()];
   const stObj = Object.fromEntries([...states].map(([k, v]) => [k, { errors: v.errors }]));
   const statsObj = Object.fromEntries([...stats].map(([k, v]) => [k, v]));
@@ -213,4 +213,4 @@ export function StatsPanel({ states, stats, sortMode, maxNameLen, height, width 
       ))}
     </Box>
   );
-}
+});

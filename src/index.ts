@@ -1,7 +1,10 @@
+// Before react: the package picks its development build unless NODE_ENV is
+// already production, and that choice happens when the module loads.
+import { envForServices, restoreInheritedNodeEnv } from './tui/production-react.js';
 import React from 'react';
 import { render } from 'ink';
 import { existsSync, realpathSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
 
@@ -27,6 +30,10 @@ import { runExec, ownArgsFor, daemonChildArgs } from './orchestrator/exec.js';
 import type { ProxyConfigProvider, ProxyOpts } from './proxy-config/types.js';
 import { projectDirOf } from './config/paths.js';
 import { resolveProxyDomain } from './proxy-config/domain.js';
+
+// React and Ink have chosen their builds. Services, `devup install`, and the
+// daemon child must see the NODE_ENV this process was started with.
+restoreInheritedNodeEnv();
 
 // Re-export for config files
 export { defineConfig } from './config/types.js';
@@ -234,7 +241,9 @@ async function main() {
   // Env. `--env` wins over the config's `envFile`, which wins over `.env`;
   // both of the latter relative to the config. `--env` was validated above.
   const envFile = envOverride ?? resolve(projectDir, config.envFile ?? '.env');
-  const env = parseEnvFile(envFile, process.env as Record<string, string>);
+  // NODE_ENV is already back to the inherited value. envForServices still
+  // drops the launcher stash if a caller builds the env before that restore.
+  const env = parseEnvFile(envFile, envForServices(process.env));
   if (config.env) {
     // Fills what is unset *or empty* — see `parseEnvFile`.
     for (const [k, v] of Object.entries(config.env)) {
@@ -447,7 +456,12 @@ function isInvokedDirectly(): boolean {
   if (!argvPath) return false;
   const moduleFile = fileURLToPath(import.meta.url);
   try {
-    return realpathSync(argvPath) === moduleFile;
+    const invoked = realpathSync(argvPath);
+    if (invoked === moduleFile) return true;
+    // `devup` runs dist/index.js, which imports this bundle as dist/cli.js.
+    // argv[1] is the launcher, not this module.
+    const launcher = join(dirname(moduleFile), 'index.js');
+    return moduleFile.endsWith(`${sep}cli.js`) && invoked === realpathSync(launcher);
   } catch {
     return argvPath === moduleFile;
   }

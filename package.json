@@ -52,7 +52,7 @@
   },
   "scripts": {
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
-    "build": "npm run clean && tsup && tsc --emitDeclarationOnly",
+    "build": "npm run clean && tsup && tsc --emitDeclarationOnly && node -e \"const fs=require('node:fs'); fs.copyFileSync('src/cli-launcher.js','dist/index.js'); fs.chmodSync('dist/index.js', 0o755)\"",
     "contract:update": "node --import tsx scripts/update-contract.ts",
     "dev": "tsup --watch",
     "prepack": "npm pkg fix",
