@@ -47,7 +47,9 @@ test('the published bin selects the production React build', (t) => {
     return;
   }
   const hook = join(root, 'tests', 'unit', 'tui', 'record-react-load.mjs');
-  const r = spawnSync(process.execPath, ['--import', hook, launcher, '--version'], {
+  // `--import` takes a URL. An absolute Windows path is parsed as a URL whose
+  // scheme is the drive letter (`d:`), and Node refuses to load it.
+  const r = spawnSync(process.execPath, ['--import', pathToFileURL(hook).href, launcher, '--version'], {
     encoding: 'utf8',
     env: { ...process.env, NODE_ENV: 'development', DEVUP_REACT_LOAD_LOG: hook + '.log' },
   });
@@ -87,17 +89,18 @@ test('the launcher keeps a NODE_ENV stash a parent already wrote', (t) => {
     t.skip('dist launcher is missing; run npm run build');
     return;
   }
-  const r = spawnSync(process.execPath, ['--import', join(root, 'tests', 'unit', 'tui', 'record-node-env.mjs'), launcher, '--version'], {
+  const hook = join(root, 'tests', 'unit', 'tui', 'record-node-env.mjs');
+  const r = spawnSync(process.execPath, ['--import', pathToFileURL(hook).href, launcher, '--version'], {
     encoding: 'utf8',
     env: {
       ...process.env,
       NODE_ENV: 'production',
       DEVUP_INHERITED_NODE_ENV: '',
-      DEVUP_NODE_ENV_LOG: join(root, 'tests', 'unit', 'tui', 'record-node-env.mjs') + '.log',
+      DEVUP_NODE_ENV_LOG: hook + '.log',
     },
   });
   assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
-  const seen = readFileSync(join(root, 'tests', 'unit', 'tui', 'record-node-env.mjs') + '.log', 'utf8');
+  const seen = readFileSync(hook + '.log', 'utf8');
   assert.equal(seen, 'unset');
 });
 
