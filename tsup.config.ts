@@ -17,8 +17,17 @@ const shared = {
 export default defineConfig([
   {
     ...shared,
-    entry: ['src/index.ts'],
+    // Output is dist/cli.js. dist/index.js is the bin launcher: ESM evaluates
+    // `import "react"` before any statement in the same file, so the bundle
+    // cannot set NODE_ENV early enough for React to pick the production build.
+    entry: { cli: 'src/index.ts' },
     banner: { js: '#!/usr/bin/env node' },
+    // `npm run dev` is `tsup --watch` and does not run the build script's copy.
+    async onSuccess() {
+      const fs = await import('node:fs');
+      fs.copyFileSync('src/cli-launcher.js', 'dist/index.js');
+      fs.chmodSync('dist/index.js', 0o755);
+    },
   },
   {
     // Published as `@gachlab/devup/client`. Keep the output path in step with

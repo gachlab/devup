@@ -11,7 +11,7 @@ describe('readVersion', () => {
   it('finds the real version, not "unknown"', () => {
     // The whole point of the `info` field is to be trusted. A fixed relative
     // path cannot do this: under tsx the module sits at `src/utils/`, and in
-    // the published bundle it has been inlined into `dist/index.js` — two
+    // the published bundle it has been inlined into `dist/cli.js` — two
     // different distances from the manifest, and getting it wrong is silent.
     const v = readVersion();
     assert.notEqual(v, 'unknown');

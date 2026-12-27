@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
  *  Found by walking up from this module until a `package.json` with our name
  *  turns up. A fixed relative path cannot work: under `tsx` this file sits at
  *  `src/utils/`, and in the published bundle it has been inlined into
- *  `dist/index.js` — two different distances from the manifest. Getting that
+ *  `dist/cli.js` — two different distances from the manifest. Getting that
  *  wrong is silent, and the whole point of the field is to be trusted.
  *
  *  `'unknown'` rather than a throw: nobody should lose a daemon over a version

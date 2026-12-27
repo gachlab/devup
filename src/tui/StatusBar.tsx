@@ -10,7 +10,7 @@ interface Props {
   sidebarVisible?: boolean;
 }
 
-export function StatusBar({ modal = 'none', panel = 'logs', sidebarVisible = true }: Props) {
+export const StatusBar = React.memo(function StatusBar({ modal = 'none', panel = 'logs', sidebarVisible = true }: Props) {
   const keys = shortcutsFor({ modal, panel, sidebarVisible });
   return (
     <Box>
@@ -25,4 +25,4 @@ export function StatusBar({ modal = 'none', panel = 'logs', sidebarVisible = tru
       </Text>
     </Box>
   );
-}
+});

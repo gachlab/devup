@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **TUI render cost** (#161). The CLI loads React's production build, then puts `NODE_ENV` back so services, `devup install`, and the daemon keep the value they were started with. `StatsPanel`, `StatusLine`, and `StatusBar` skip a re-render when a log flush did not change their inputs, so the status line does not re-read CPU, load, and memory on every batch of logs.
+
 ### Changed
 - **TUI sidebar + logs** (#159). APIs and Webs sit in a left column; `b` hides and shows it. Below 80 columns it starts hidden. The shortcuts bar lists only the keys for the focused surface. Chrome uses a dark canvas and a magenta accent. `isCrashLooped` / `MAX_RESTARTS` move to `src/tui/crash-loop.ts`. The sidebar keeps its width, and a long log line is clipped to the logs pane, so a service row stays on one line. The logs pane paints every line in its window, a modal shrinks the panels instead of covering them, and verbose sidebar rows stay inside the sidebar. Scrolling the logs shows `[PAUSED]`, matching the auto-pause. A log line or a service name is clipped by terminal columns, so a wide character stays on its row.
 
