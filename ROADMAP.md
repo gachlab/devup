@@ -4,7 +4,7 @@ Living list of proposed features for `@gachlab/devup`. This is the source of tru
 
 ## Status
 
-Last released: **[0.20.1](https://github.com/gachlab/devup/releases/tag/0.20.1)** (2026-11-16) — a `spawn EBADF` no longer takes the whole stack down: every spawn devup owns survives a synchronous throw.
+Last released: **[0.21.0](https://github.com/gachlab/devup/releases/tag/0.21.0)** (2026-12-26) — the TUI is a sidebar of APIs and Webs beside the logs, and the render path loads production React.
 
 Full history is in [CHANGELOG.md](CHANGELOG.md). This file is meant to hold what is *not* built yet — most of what is below is now `done`, kept because the reasoning behind each item is still the record of why it exists.
 

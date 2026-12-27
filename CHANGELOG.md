@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.0] — 2026-12-26
+
+The TUI is a sidebar of APIs and Webs beside the logs (#159, shipped in #160),
+and the render path no longer loads development React or redraws the status
+panels on every log flush (#161, shipped in #163).
+
 ### Fixed
 - **TUI render cost** (#161). The CLI loads React's production build, then puts `NODE_ENV` back so services, `devup install`, and the daemon keep the value they were started with. `StatsPanel`, `StatusLine`, and `StatusBar` skip a re-render when a log flush did not change their inputs, so the status line does not re-read CPU, load, and memory on every batch of logs.
 
